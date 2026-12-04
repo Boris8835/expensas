@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Mis Expensas</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --ink:#18222d; --muted:#5d6b7a; --line:#e2e7ec;
+    --brand:#1f6f5c; --brand-ink:#ffffff; --ok:#1b7a43; --ok-bg:#e3f4ea;
+    --warn:#9a5b00; --warn-bg:#fff1d6; --bad:#b3261e; --bad-bg:#fde7e5;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1519; --card:#182128; --ink:#e8eef3; --muted:#93a3b1; --line:#27333c;
+      --brand:#4cc2a3; --brand-ink:#08201a; --ok:#6fd49b; --ok-bg:#16301f;
+      --warn:#f1c066; --warn-bg:#3a2c10; --bad:#ff9a92; --bad-bg:#3a1916;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:760px;margin:0 auto;padding:16px}
+  header.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0 16px}
+  header.top h1{font-size:1.15rem;margin:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+  .muted{color:var(--muted)}
+  .small{font-size:.875rem}
+  button,.btn{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:12px 18px;background:var(--brand);color:var(--brand-ink);font-weight:600}
+  button.ghost{background:transparent;color:var(--brand);border:1px solid var(--line);padding:8px 14px}
+  input,select{font:inherit;width:100%;padding:13px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+  input#codigo{letter-spacing:.18em;text-transform:uppercase;text-align:center;font-size:1.25rem}
+  label{display:block;font-weight:600;margin-bottom:8px}
+  .login{max-width:420px;margin:8vh auto 0}
+  .login h1{margin:0 0 6px;font-size:1.4rem}
+  .err{color:var(--bad);margin:10px 0 0;min-height:1.4em}
+  .banner{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:.9rem}
+  .hero .label{color:var(--muted);font-size:.9rem}
+  .hero .amount{font-size:2.3rem;font-weight:700;margin:2px 0 8px;font-variant-numeric:tabular-nums}
+  .pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:.8rem;font-weight:700}
+  .pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.warn{background:var(--warn-bg);color:var(--warn)} .pill.bad{background:var(--bad-bg);color:var(--bad)}
+  nav.tabs{display:flex;gap:6px;overflow-x:auto;margin:0 0 14px;padding-bottom:2px}
+  nav.tabs button{background:var(--card);color:var(--ink);border:1px solid var(--line);white-space:nowrap;padding:9px 14px}
+  nav.tabs button[aria-selected="true"]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:.8rem;color:var(--muted);font-weight:600}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr:last-child td{border-bottom:0}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row.total{font-weight:700;font-size:1.05rem}
+  .row .v{font-variant-numeric:tabular-nums;text-align:right}
+  .scroll{overflow-x:auto}
+  a{color:var(--brand)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Pantalla de ingreso -->
+  <section id="login" class="login">
+    <div class="card">
+      <h1 id="titulo">Mis Expensas</h1>
+      <p class="muted">Ingresá el código personal que te dio la administración para ver tus expensas.</p>
+      <form id="form">
+        <label for="codigo">Tu código</label>
+        <input id="codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="20" placeholder="XXXXXXXX" required>
+        <p class="err" id="err" role="alert"></p>
+        <button type="submit" id="entrar" style="width:100%">Ver mis expensas</button>
+      </form>
+    </div>
+    <p class="muted small" style="text-align:center">Solo vas a ver la información de tu unidad y del consorcio.</p>
+  </section>
+
+  <!-- Panel del propietario -->
+  <section id="panel" hidden>
+    <header class="top">
+      <div>
+        <h1 id="quien"></h1>
+        <div class="muted small" id="donde"></div>
+      </div>
+      <button class="ghost" id="salir">Salir</button>
+    </header>
+    <div id="demo" class="banner" hidden>Modo demostración: estos datos son de ejemplo, no son reales.</div>
+
+    <nav class="tabs" role="tablist" id="tabs">
+      <button role="tab" aria-selected="true"  data-t="actual">Expensa actual</button>
+      <button role="tab" aria-selected="false" data-t="historial">Pagos y recibos</button>
+      <button role="tab" aria-selected="false" data-t="deudas">Deuda y convenios</button>
+      <button role="tab" aria-selected="false" data-t="fondos">Fondos del consorcio</button>
+      <button role="tab" aria-selected="false" data-t="facturas">Facturas</button>
+    </nav>
+
+    <div id="vista"></div>
+  </section>
+</div>
+
+<script src="config.js"></script>
+<script>
+(function(){
+  "use strict";
+  var CFG = window.CONFIG || {};
+  var DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
+  var $ = function(s){ return document.querySelector(s); };
+
+  document.title = CFG.TITULO || "Mis Expensas";
+  $("#titulo").textContent = CFG.TITULO || "Mis Expensas";
+
+  // ---------- utilidades ----------
+  var money = new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS"});
+  function $$(n){ return money.format(Number(n)||0); }
+  function fecha(d){ return d ? new Date(d+"T00:00:00").toLocaleDateString("es-AR") : "—"; }
+  function mes(p){
+    var s = new Date(p+"-01T00:00:00").toLocaleDateString("es-AR",{month:"long",year:"numeric"});
+    return s.charAt(0).toUpperCase()+s.slice(1);
+  }
+  // crea elementos sin usar innerHTML (los datos vienen de la base)
+  function el(tag, attrs, kids){
+    var n = document.createElement(tag);
+    Object.keys(attrs||{}).forEach(function(k){
+      if (k==="text") n.textContent = attrs[k]; else n.setAttribute(k, attrs[k]);
+    });
+    (kids||[]).forEach(function(c){ if (c) n.appendChild(typeof c==="string" ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function estado(e){
+    var debe = (Number(e.monto)||0) - (Number(e.pagado)||0);
+    if (debe <= 0.005) return {txt:"Pagada", cls:"ok", debe:0};
+    var hoy = new Date().toISOString().slice(0,10);
+    if (e.vencimiento && e.vencimiento < hoy) return {txt:"Vencida", cls:"bad", debe:debe};
+    return {txt:(Number(e.pagado)>0 ? "Pago parcial" : "Pendiente"), cls:"warn", debe:debe};
+  }
+  function pill(e){ var s = estado(e); return el("span",{"class":"pill "+s.cls,text:s.txt}); }
+  function row(k, v, cls){ return el("div",{"class":"row "+(cls||"")},[el("span",{text:k}), el("span",{"class":"v",text:v})]); }
+  function vacio(t){ return el("p",{"class":"muted",text:t}); }
+
+  // ---------- datos ----------
+  var DEMO_DATA = {
+    consorcio:"Edificio Los Álamos", unidad:"3° B", nombre:"María Gómez",
+    expensas:[
+      {periodo:"2026-12",monto:84500,vencimiento:"2026-12-10",pagado:0,fecha_pago:null,recibo:null},
+      {periodo:"2026-11",monto:81200,vencimiento:"2026-11-10",pagado:81200,fecha_pago:"2026-11-08",recibo:"0001-00004521"},
+      {periodo:"2026-10",monto:79800,vencimiento:"2026-10-10",pagado:79800,fecha_pago:"2026-10-14",recibo:"0001-00004388"},
+      {periodo:"2026-09",monto:76400,vencimiento:"2026-09-10",pagado:76400,fecha_pago:"2026-09-09",recibo:"0001-00004210"}
+    ],
+    deudas:[{concepto:"Convenio de pago – expensas atrasadas",monto:45000,periodo_origen:"2026-06"}],
+    fondos:[
+      {periodo:"2026-11",saldo_inicial:310000,expensas_ordinarias:1420000,deudas_convenios:96000,fondo_reserva:142000,resultado:null},
+      {periodo:"2026-10",saldo_inicial:280000,expensas_ordinarias:1395000,deudas_convenios:60000,fondo_reserva:139500,resultado:null}
+    ],
+    facturas:[
+      {periodo:"2026-11",rubro:"Limpieza",tipo:"B",numero:"0003-00001234",proveedor:"Limpieza Total S.R.L.",monto:420000,url:null},
+      {periodo:"2026-11",rubro:"Ascensor",tipo:"A",numero:"0005-00009876",proveedor:"Elevadores del Sur",monto:185000,url:null},
+      {periodo:"2026-11",rubro:"Electricidad áreas comunes",tipo:"B",numero:"0012-00055120",proveedor:"Edesur",monto:96300,url:null},
+      {periodo:"2026-11",rubro:"Administración",tipo:"C",numero:"0001-00000412",proveedor:"Administración Boris",monto:150000,url:null},
+      {periodo:"2026-10",rubro:"Limpieza",tipo:"B",numero:"0003-00001198",proveedor:"Limpieza Total S.R.L.",monto:420000,url:null},
+      {periodo:"2026-10",rubro:"Reparación bomba de agua",tipo:"A",numero:"0002-00003301",proveedor:"Plomería Rápida",monto:230000,url:null}
+    ]
+  };
+
+  function consultar(codigo){
+    codigo = codigo.trim().toUpperCase();
+    if (DEMO){
+      return new Promise(function(res){
+        setTimeout(function(){ res(codigo==="DEMO1234" ? DEMO_DATA : null); }, 400);
+      });
+    }
+    return fetch(CFG.SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/rpc/ver_expensas", {
+      method:"POST",
+      headers:{"Content-Type":"application/json","apikey":CFG.SUPABASE_ANON_KEY,"Authorization":"Bearer "+CFG.SUPABASE_ANON_KEY},
+      body:JSON.stringify({p_codigo:codigo})
+    }).then(function(r){
+      if (!r.ok) throw new Error("http "+r.status);
+      return r.json();
+    });
+  }
+
+  // ---------- vistas ----------
+  var datos = null, tab = "actual", periodoFondo = null;
+
+  function vistaActual(){
+    var d = datos, nodo = el("div");
+    if (!d.expensas.length) return vacio("Todavía no hay expensas cargadas para tu unidad.");
+    var e = d.expensas[0], s = estado(e);
+    var hero = el("div",{"class":"card hero"},[
+      el("div",{"class":"label",text:"Expensa de "+mes(e.periodo)}),
+      el("div",{"class":"amount",text:$$(s.debe>0 ? s.debe : e.monto)}),
+      el("div",{},[pill(e), el("span",{"class":"muted small",text:"  Vence: "+fecha(e.vencimiento)})]),
+      el("div",{"class":"small muted",style:"margin-top:10px",
+        text: s.debe>0 ? (Number(e.pagado)>0 ? "Total del período: "+$$(e.monto)+" · Pagaste: "+$$(e.pagado) : "")
+                       : "Pagada el "+fecha(e.fecha_pago)+(e.recibo ? " · Recibo "+e.recibo : "")})
+    ]);
+    nodo.appendChild(hero);
+    var totalDeuda = d.deudas.reduce(function(a,x){return a+(Number(x.monto)||0);},0);
+    if (totalDeuda>0){
+      nodo.appendChild(el("div",{"class":"card"},[
+        el("strong",{text:"Deuda y convenios pendientes"}),
+        el("div",{"class":"amount",style:"font-size:1.5rem;font-weight:700",text:$$(totalDeuda)}),
+        el("a",{href:"#",id:"ir-deudas",text:"Ver detalle"})
+      ]));
+    }
+    return nodo;
+  }
+
+  function vistaHistorial(){
+    var d = datos;
+    if (!d.expensas.length) return vacio("Sin movimientos.");
+    var tbody = el("tbody");
+    d.expensas.forEach(function(e){
+      tbody.appendChild(el("tr",{},[
+        el("td",{text:mes(e.periodo)}),
+        el("td",{"class":"num",text:$$(e.monto)}),
+        el("td",{"class":"num",text:$$(e.pagado)}),
+        el("td",{},[pill(e), el("div",{"class":"small muted",text:e.fecha_pago ? fecha(e.fecha_pago) : ""}),
+                    e.recibo ? el("div",{"class":"small muted",text:"Recibo "+e.recibo}) : null])
+      ]));
+    });
+    return el("div",{"class":"card scroll"},[el("table",{},[
+      el("thead",{},[el("tr",{},[el("th",{text:"Período"}),el("th",{"class":"num",text:"Expensa"}),el("th",{"class":"num",text:"Pagado"}),el("th",{text:"Estado"})])]),
+      tbody
+    ])]);
+  }
+
+  function vistaDeudas(){
+    var d = datos;
+    if (!d.deudas.length) return el("div",{"class":"card"},[el("strong",{text:"No tenés deudas ni convenios pendientes."})]);
+    var total = 0, c = el("div",{"class":"card"});
+    d.deudas.forEach(function(x){
+      total += Number(x.monto)||0;
+      c.appendChild(row(x.concepto + (x.periodo_origen ? " ("+mes(x.periodo_origen)+")" : ""), $$(x.monto)));
+    });
+    c.appendChild(row("Total adeudado", $$(total), "total"));
+    return c;
+  }
+
+  function selectorPeriodo(lista, cambio){
+    var s = el("select",{"aria-label":"Período"});
+    lista.forEach(function(p){ var o = el("option",{value:p,text:mes(p)}); if (p===periodoFondo) o.selected = true; s.appendChild(o); });
+    s.addEventListener("change", function(){ periodoFondo = s.value; cambio(); });
+    return el("div",{style:"margin-bottom:12px"},[s]);
+  }
+  function periodosConsorcio(){
+    var set = {};
+    datos.fondos.forEach(function(f){ set[f.periodo]=1; });
+    datos.facturas.forEach(function(f){ set[f.periodo]=1; });
+    return Object.keys(set).sort().reverse();
+  }
+
+  function vistaFondos(){
+    var d = datos, ps = periodosConsorcio();
+    if (!ps.length) return vacio("Todavía no hay movimientos del consorcio.");
+    if (!periodoFondo || ps.indexOf(periodoFondo)<0) periodoFondo = ps[0];
+    var f = d.fondos.filter(function(x){return x.periodo===periodoFondo;})[0];
+    var egresos = d.facturas.filter(function(x){return x.periodo===periodoFondo;});
+    var nodo = el("div",{},[selectorPeriodo(ps, render)]);
+    var c = el("div",{"class":"card"},[el("strong",{text:"Entradas"})]);
+    var entradas = 0;
+    if (f){
+      c.appendChild(row("Saldo inicial", $$(f.saldo_inicial)));
+      c.appendChild(row("Expensas ordinarias", $$(f.expensas_ordinarias)));
+      c.appendChild(row("Deudas y convenios cobrados", $$(f.deudas_convenios)));
+      if (Number(f.fondo_reserva)>0) c.appendChild(row("Fondo de reserva", $$(f.fondo_reserva)));
+      entradas = (+f.saldo_inicial||0)+(+f.expensas_ordinarias||0)+(+f.deudas_convenios||0);
+    } else c.appendChild(vacio("Sin datos de entradas para este período."));
+    nodo.appendChild(c);
+
+    var g = el("div",{"class":"card"},[el("strong",{text:"Egresos por rubro"})]);
+    var totalEg = 0;
+    if (!egresos.length) g.appendChild(vacio("Sin egresos cargados."));
+    egresos.forEach(function(x){ totalEg += Number(x.monto)||0; g.appendChild(row(x.rubro||"Sin rubro", $$(x.monto))); });
+    if (egresos.length) g.appendChild(row("Total egresos", $$(totalEg), "total"));
+    nodo.appendChild(g);
+
+    if (f){
+      var res = (f.resultado!==null && f.resultado!==undefined) ? Number(f.resultado) : entradas - totalEg;
+      nodo.appendChild(el("div",{"class":"card"},[row("Resultado del período", $$(res), "total")]));
+    }
+    return nodo;
+  }
+
+  function vistaFacturas(){
+    var d = datos, ps = periodosConsorcio();
+    if (!ps.length) return vacio("Todavía no hay facturas cargadas.");
+    if (!periodoFondo || ps.indexOf(periodoFondo)<0) periodoFondo = ps[0];
+    var lista = d.facturas.filter(function(x){return x.periodo===periodoFondo;});
+    var nodo = el("div",{},[selectorPeriodo(ps, render)]);
+    if (!lista.length){ nodo.appendChild(vacio("No hay facturas en este período.")); return nodo; }
+    var tbody = el("tbody");
+    lista.forEach(function(x){
+      tbody.appendChild(el("tr",{},[
+        el("td",{},[el("div",{text:x.rubro||"—"}), el("div",{"class":"small muted",text:x.proveedor||""})]),
+        el("td",{},[el("div",{text:(x.tipo? "Fact. "+x.tipo : "")}), el("div",{"class":"small muted",text:x.numero||""}),
+          (x.url && /^https?:\/\//i.test(x.url)) ? el("a",{href:x.url,target:"_blank",rel:"noopener noreferrer",text:"Ver factura"}) : null]),
+        el("td",{"class":"num",text:$$(x.monto)})
+      ]));
+    });
+    nodo.appendChild(el("div",{"class":"card scroll"},[el("table",{},[
+      el("thead",{},[el("tr",{},[el("th",{text:"Rubro / proveedor"}),el("th",{text:"Comprobante"}),el("th",{"class":"num",text:"Importe"})])]),
+      tbody
+    ])]));
+    return nodo;
+  }
+
+  var VISTAS = {actual:vistaActual, historial:vistaHistorial, deudas:vistaDeudas, fondos:vistaFondos, facturas:vistaFacturas};
+  function render(){
+    var v = $("#vista"); v.textContent = "";
+    v.appendChild(VISTAS[tab]());
+    var link = $("#ir-deudas");
+    if (link) link.addEventListener("click", function(ev){ ev.preventDefault(); irTab("deudas"); });
+  }
+  function irTab(t){
+    tab = t;
+    Array.prototype.forEach.call(document.querySelectorAll("#tabs button"), function(b){
+      b.setAttribute("aria-selected", b.getAttribute("data-t")===t ? "true":"false");
+    });
+    render();
+  }
+
+  // ---------- ingreso / salida ----------
+  function mostrar(d){
+    datos = d; tab = "actual"; periodoFondo = null;
+    $("#login").hidden = true; $("#panel").hidden = false;
+    $("#quien").textContent = d.nombre;
+    $("#donde").textContent = d.consorcio + " · Unidad " + d.unidad;
+    $("#demo").hidden = !DEMO;
+    irTab("actual");
+    window.scrollTo(0,0);
+  }
+  function salir(){
+    datos = null;
+    try { sessionStorage.removeItem("codigo"); } catch(e){}
+    $("#panel").hidden = true; $("#login").hidden = false;
+    $("#codigo").value = ""; $("#err").textContent = "";
+  }
+  function entrar(codigo, silencioso){
+    var btn = $("#entrar"), err = $("#err");
+    err.textContent = ""; btn.disabled = true; btn.textContent = "Verificando…";
+    return consultar(codigo).then(function(d){
+      if (!d){ if(!silencioso) err.textContent = "Código incorrecto. Revisalo e intentá de nuevo."; return; }
+      try { sessionStorage.setItem("codigo", codigo.trim().toUpperCase()); } catch(e){}
+      mostrar(d);
+    }).catch(function(){
+      if(!silencioso) err.textContent = "No pudimos conectarnos. Probá de nuevo en unos minutos.";
+    }).then(function(){ btn.disabled = false; btn.textContent = "Ver mis expensas"; });
+  }
+
+  $("#form").addEventListener("submit", function(ev){ ev.preventDefault(); entrar($("#codigo").value); });
+  $("#salir").addEventListener("click", salir);
+  $("#tabs").addEventListener("click", function(ev){
+    var b = ev.target.closest("button[data-t]"); if (b) irTab(b.getAttribute("data-t"));
+  });
+
+  // Permite entrar con un link del tipo https://.../index.html#codigo=ABCD1234
+  var m = /codigo=([A-Za-z0-9]+)/.exec(location.hash || "");
+  var guardado = null; try { guardado = sessionStorage.getItem("codigo"); } catch(e){}
+  if (m){ history.replaceState(null,"",location.pathname); entrar(m[1], true); }
+  else if (guardado){ entrar(guardado, true); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "consorcio": "Edificio Los Álamos",
+  "propietarios": [
+    {"unidad": "1° A", "nombre": "Juan Pérez"},
+    {"unidad": "3° B", "nombre": "María Gómez"}
+  ],
+  "expensas": [
+    {"unidad": "3° B", "periodo": "2026-11", "monto": 81200, "vencimiento": "2026-11-10", "pagado": 81200, "fecha_pago": "2026-11-08", "recibo": "0001-00004521"},
+    {"unidad": "3° B", "periodo": "2026-12", "monto": 84500, "vencimiento": "2026-12-10", "pagado": 0, "fecha_pago": null, "recibo": null},
+    {"unidad": "1° A", "periodo": "2026-12", "monto": 90100, "vencimiento": "2026-12-10", "pagado": 0, "fecha_pago": null, "recibo": null}
+  ],
+  "deudas": [
+    {"unidad": "3° B", "concepto": "Convenio de pago – expensas atrasadas", "monto": 45000, "periodo_origen": "2026-06"}
+  ],
+  "fondos": [
+    {"periodo": "2026-11", "saldo_inicial": 310000, "expensas_ordinarias": 1420000, "deudas_convenios": 96000, "fondo_reserva": 142000}
+  ],
+  "facturas": [
+    {"periodo": "2026-11", "rubro": "Limpieza", "tipo": "B", "numero": "0003-00001234", "proveedor": "Limpieza Total S.R.L.", "monto": 420000, "url": null}
+  ]
+}
