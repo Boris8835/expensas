@@ -160,6 +160,13 @@
     ]
   };
 
+  function cabeceras(){
+    var h = {"Content-Type":"application/json","apikey":CFG.SUPABASE_ANON_KEY};
+    // Las claves antiguas (anon) son JWT y van también en Authorization; las nuevas (sb_publishable_) solo en apikey.
+    if (/^eyJ/.test(CFG.SUPABASE_ANON_KEY)) h["Authorization"] = "Bearer "+CFG.SUPABASE_ANON_KEY;
+    return h;
+  }
+
   function consultar(codigo){
     codigo = codigo.trim().toUpperCase();
     if (DEMO){
@@ -169,7 +176,7 @@
     }
     return fetch(CFG.SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/rpc/ver_expensas", {
       method:"POST",
-      headers:{"Content-Type":"application/json","apikey":CFG.SUPABASE_ANON_KEY,"Authorization":"Bearer "+CFG.SUPABASE_ANON_KEY},
+      headers:cabeceras(),
       body:JSON.stringify({p_codigo:codigo})
     }).then(function(r){
       if (!r.ok) throw new Error("http "+r.status);
