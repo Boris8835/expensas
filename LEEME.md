@@ -29,3 +29,7 @@ Cada propietario entra con **su código personal** y ve solo lo suyo.
    `insert into admin_claves values (encode(digest('TU-CLAVE','sha256'),'hex'));`
 3. En la app: **Publicar para propietarios** > elegí el consorcio > escribí esa clave > **PUBLICAR AHORA**.
 4. Mandá a cada propietario su código desde la misma pantalla (botón de enviar).
+
+## Contador de ingresos de propietarios
+Ejecutá `supabase/accesos.sql` en el SQL Editor (después de `publicar.sql`). Desde ese momento la página cuenta cada
+propietario que entra con su código correcto, y la app lo muestra en **Publicar para propietarios** (necesita tu clave de administrador).
