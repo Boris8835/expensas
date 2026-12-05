@@ -263,21 +263,30 @@
     var egresos = d.facturas.filter(function(x){return x.periodo===periodoFondo;});
     var nodo = el("div",{},[selectorPeriodo(ps, render)]);
     var c = el("div",{"class":"card"},[el("strong",{text:"Entradas"})]);
-    var entradas = 0;
+    var entradas = 0, reservaSalida = 0;
     if (f){
+      var apartada = f.reserva_apartada !== false;
       c.appendChild(row("Saldo inicial", $$(f.saldo_inicial)));
-      c.appendChild(row("Expensas ordinarias", $$(f.expensas_ordinarias)));
+      c.appendChild(row("Expensas comunes cobradas", $$(f.expensas_ordinarias)));
       c.appendChild(row("Deudas y convenios cobrados", $$(f.deudas_convenios)));
-      if (Number(f.fondo_reserva)>0) c.appendChild(row("Fondo de reserva", $$(f.fondo_reserva)));
-      entradas = (+f.saldo_inicial||0)+(+f.expensas_ordinarias||0)+(+f.deudas_convenios||0);
+      if (Number(f.otros_ingresos)>0) c.appendChild(row("Otros ingresos", $$(f.otros_ingresos)));
+      entradas = (+f.saldo_inicial||0)+(+f.expensas_ordinarias||0)+(+f.deudas_convenios||0)+(+f.otros_ingresos||0);
+      if (Number(f.fondo_reserva)>0){
+        if (apartada) reservaSalida = +f.fondo_reserva;
+        else { c.appendChild(row("Fondo de reserva", $$(f.fondo_reserva))); entradas += +f.fondo_reserva; }
+      }
     } else c.appendChild(vacio("Sin datos de entradas para este período."));
     nodo.appendChild(c);
 
-    var g = el("div",{"class":"card"},[el("strong",{text:"Egresos por rubro"})]);
-    var totalEg = 0;
-    if (!egresos.length) g.appendChild(vacio("Sin egresos cargados."));
-    egresos.forEach(function(x){ totalEg += Number(x.monto)||0; g.appendChild(row(x.rubro||"Sin rubro", $$(x.monto))); });
-    if (egresos.length) g.appendChild(row("Total egresos", $$(totalEg), "total"));
+    var g = el("div",{"class":"card"},[el("strong",{text:"Salidas"})]);
+    var totalEg = reservaSalida;
+    if (reservaSalida>0) g.appendChild(row("Fondo de reserva apartado", $$(reservaSalida)));
+    if (!egresos.length && !reservaSalida) g.appendChild(vacio("Sin egresos cargados."));
+    egresos.forEach(function(x){
+      totalEg += Number(x.monto)||0;
+      g.appendChild(row((x.rubro||"Sin rubro") + (x.concepto ? " · "+x.concepto : ""), $$(x.monto)));
+    });
+    if (egresos.length || reservaSalida) g.appendChild(row("Total salidas", $$(totalEg), "total"));
     nodo.appendChild(g);
 
     if (f){
@@ -297,14 +306,15 @@
     var tbody = el("tbody");
     lista.forEach(function(x){
       tbody.appendChild(el("tr",{},[
-        el("td",{},[el("div",{text:x.rubro||"—"}), el("div",{"class":"small muted",text:x.proveedor||""})]),
-        el("td",{},[el("div",{text:(x.tipo? "Fact. "+x.tipo : "")}), el("div",{"class":"small muted",text:x.numero||""}),
+        el("td",{},[el("div",{text:x.rubro||"—"}),
+          el("div",{"class":"small muted",text:[x.concepto, x.proveedor].filter(Boolean).join(" · ")})]),
+        el("td",{},[el("div",{"class":"small",text:x.tipo||""}), el("div",{"class":"small muted",text:x.numero||""}),
           (x.url && /^https?:\/\//i.test(x.url)) ? el("a",{href:x.url,target:"_blank",rel:"noopener noreferrer",text:"Ver factura"}) : null]),
         el("td",{"class":"num",text:$$(x.monto)})
       ]));
     });
     nodo.appendChild(el("div",{"class":"card scroll"},[el("table",{},[
-      el("thead",{},[el("tr",{},[el("th",{text:"Rubro / proveedor"}),el("th",{text:"Comprobante"}),el("th",{"class":"num",text:"Importe"})])]),
+      el("thead",{},[el("tr",{},[el("th",{text:"Rubro / detalle"}),el("th",{text:"Tipo / comprobante"}),el("th",{"class":"num",text:"Importe"})])]),
       tbody
     ])]));
     return nodo;

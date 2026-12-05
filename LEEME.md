@@ -22,3 +22,10 @@ Cada propietario entra con **su código personal** y ve solo lo suyo.
 - Los códigos no se guardan: solo su huella. Si alguien lo pierde, `--regenerar "3° B"` le da uno nuevo.
 - Link directo para mandar por WhatsApp: `https://.../index.html#codigo=ABCD1234`.
 - Nunca subas `sync/.env` ni `codigos_nuevos.csv` a GitHub (ya están en `.gitignore`).
+
+## Publicar desde la app Consorcio Field
+1. En Supabase > SQL Editor ejecutá `supabase/publicar.sql` (después de `schema.sql`).
+2. Elegí tu clave de administrador y ejecutá (cambiá TU-CLAVE por la tuya):
+   `insert into admin_claves values (encode(digest('TU-CLAVE','sha256'),'hex'));`
+3. En la app: **Publicar para propietarios** > elegí el consorcio > escribí esa clave > **PUBLICAR AHORA**.
+4. Mandá a cada propietario su código desde la misma pantalla (botón de enviar).
