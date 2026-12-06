@@ -33,3 +33,11 @@ Cada propietario entra con **su código personal** y ve solo lo suyo.
 ## Contador de ingresos de propietarios
 Ejecutá `supabase/accesos.sql` en el SQL Editor (después de `publicar.sql`). Desde ese momento la página cuenta cada
 propietario que entra con su código correcto, y la app lo muestra en **Publicar para propietarios** (necesita tu clave de administrador).
+
+## Fotos de facturas (botón "VER FACTURA")
+
+1. En Supabase → SQL Editor → pegar y ejecutar el contenido de `supabase/fotos.sql` (después de los otros tres archivos SQL).
+2. En la app: abrir "Publicar para propietarios" y publicar de nuevo. Las fotos se achican (1280 px, JPEG) y se suben solo las nuevas o cambiadas.
+3. En la página, las facturas con foto muestran el botón **VER FACTURA**. Solo el propietario con su código puede pedirla.
+
+Ojo con el espacio: el plan gratis de Supabase tiene 500 MB. Cada foto ocupa unos 100–200 KB y solo se guardan las de los últimos 6 meses.
