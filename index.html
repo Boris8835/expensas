@@ -59,7 +59,22 @@
   .visor .img{flex:1;overflow:auto;text-align:center;padding:0 8px 16px}
   .visor img{max-width:none;width:100%;height:auto;background:#fff}
   .visor.zoom img{width:220%}
-  button.ver{padding:7px 12px;margin-top:6px;font-size:.85rem}
+  button.ver{padding:8px 14px;margin-top:8px;font-size:.85rem}
+  .card.factura{display:flex;gap:14px;align-items:flex-start;padding:14px}
+  .card.factura .card.factura{border:0;padding:0}
+  .card .card.factura{border:0;border-top:1px solid var(--line);border-radius:0;margin:10px 0 0;padding:12px 0 0}
+  .thumb{flex:0 0 84px;width:84px;height:84px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.72rem;font-weight:600}
+  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumb.vacia{cursor:default}
+  .fx{flex:1;min-width:0}
+  .fx-top{display:flex;justify-content:space-between;gap:10px}
+  .resumen{background:linear-gradient(135deg,var(--brand),#2f9a80);color:#fff;border:0}
+  .resumen .muted,.resumen .label{color:#ffffffcc}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chip{background:#ffffff26;border-radius:99px;padding:4px 10px;font-size:.78rem;font-weight:600}
+  .stats{display:flex;gap:12px;margin:10px 0 8px}
+  .stat{flex:1;background:var(--bg);border-radius:12px;padding:12px}
+  .stat .v2{font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -173,39 +188,40 @@
     return h;
   }
 
-  var codigoActual = "";
 
-  function pedirFoto(ref){
-    return fetch(CFG.SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/rpc/ver_foto", {
-      method:"POST", headers:cabeceras(), body:JSON.stringify({p_codigo:codigoActual, p_ref:ref})
-    }).then(function(r){ if (!r.ok) throw new Error("http "+r.status); return r.json(); });
+  var RE_FOTO = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
+  function fotoDe(x){ return (x && typeof x.url==="string" && RE_FOTO.test(x.url)) ? x.url : null; }
+
+  function abrirFactura(x){
+    var src = fotoDe(x); if (!src) return;
+    var img = el("img",{alt:"Factura",src:src});
+    var visor = el("div",{"class":"visor",role:"dialog","aria-label":"Factura"},[
+      el("div",{"class":"barra"},[
+        el("strong",{text:(x.rubro||"Factura")+" · "+$$(x.monto)}),
+        el("span",{},[
+          el("button",{"class":"ghost",id:"v-zoom",style:"color:#fff;border-color:#fff6;margin-right:8px",text:"Ampliar"}),
+          el("button",{"class":"ghost",id:"v-cerrar",style:"color:#fff;border-color:#fff6",text:"Cerrar"})
+        ])
+      ]),
+      el("div",{"class":"img"},[img])
+    ]);
+    document.body.appendChild(visor);
+    function cerrar(){ visor.remove(); document.removeEventListener("keydown", tecla); }
+    function tecla(ev){ if (ev.key==="Escape") cerrar(); }
+    document.addEventListener("keydown", tecla);
+    visor.querySelector("#v-cerrar").addEventListener("click", cerrar);
+    visor.querySelector("#v-zoom").addEventListener("click", function(ev){
+      visor.classList.toggle("zoom"); ev.target.textContent = visor.classList.contains("zoom") ? "Reducir" : "Ampliar";
+    });
   }
 
-  function verFactura(x, boton){
-    var txt = boton.textContent; boton.disabled = true; boton.textContent = "Cargando…";
-    pedirFoto(x.foto_ref).then(function(b64){
-      boton.disabled = false; boton.textContent = txt;
-      if (!b64 || !/^[A-Za-z0-9+\/=]+$/.test(b64)){ alert("No se pudo cargar la factura."); return; }
-      var img = el("img",{alt:"Factura",src:"data:image/jpeg;base64,"+b64});
-      var visor = el("div",{"class":"visor",role:"dialog","aria-label":"Factura"},[
-        el("div",{"class":"barra"},[
-          el("strong",{text:(x.rubro||"Factura")+" · "+$$(x.monto)}),
-          el("span",{},[
-            el("button",{"class":"ghost",id:"v-zoom",style:"color:#fff;border-color:#fff6;margin-right:8px",text:"Ampliar"}),
-            el("button",{"class":"ghost",id:"v-cerrar",style:"color:#fff;border-color:#fff6",text:"Cerrar"})
-          ])
-        ]),
-        el("div",{"class":"img"},[img])
-      ]);
-      document.body.appendChild(visor);
-      visor.querySelector("#v-cerrar").addEventListener("click", function(){ visor.remove(); });
-      visor.querySelector("#v-zoom").addEventListener("click", function(ev){
-        visor.classList.toggle("zoom"); ev.target.textContent = visor.classList.contains("zoom") ? "Reducir" : "Ampliar";
-      });
-    }).catch(function(){
-      boton.disabled = false; boton.textContent = txt;
-      alert("No se pudo cargar la factura. Revisá tu conexión e intentá de nuevo.");
-    });
+  // Miniatura tocable de una factura (si tiene foto)
+  function miniatura(x){
+    var src = fotoDe(x);
+    if (!src) return el("div",{"class":"thumb vacia","aria-hidden":"true",text:"Sin foto"});
+    var b = el("button",{"class":"thumb",type:"button","aria-label":"Ver factura"},[el("img",{src:src,alt:""})]);
+    b.addEventListener("click", function(){ abrirFactura(x); });
+    return b;
   }
 
   function consultar(codigo){
@@ -248,6 +264,29 @@
         el("div",{"class":"amount",style:"font-size:1.5rem;font-weight:700",text:$$(totalDeuda)}),
         el("a",{href:"#",id:"ir-deudas",text:"Ver detalle"})
       ]));
+    }
+    var ps = periodosConsorcio();
+    if (ps.length){
+      var per = ps[0];
+      var f = d.fondos.filter(function(x){return x.periodo===per;})[0];
+      var fs = d.facturas.filter(function(x){return x.periodo===per;});
+      var gasto = fs.reduce(function(a,x){return a+(Number(x.monto)||0);},0);
+      var res = el("div",{"class":"card"},[
+        el("strong",{text:"Tu consorcio · "+mes(per)}),
+        el("div",{"class":"stats"},[
+          el("div",{"class":"stat"},[el("div",{"class":"small muted",text:"Gastos del mes"}),el("div",{"class":"v2",text:$$(gasto)})]),
+          f && f.resultado!==null && f.resultado!==undefined ?
+            el("div",{"class":"stat"},[el("div",{"class":"small muted",text:"Resultado"}),el("div",{"class":"v2",text:$$(f.resultado)})]) : null
+        ]),
+        el("a",{href:"#",id:"ir-fondos",text:"Ver movimiento de fondos"})
+      ]);
+      nodo.appendChild(res);
+      if (fs.length){
+        var c2 = el("div",{"class":"card"},[el("strong",{text:"Últimas facturas"})]);
+        fs.slice(0,3).forEach(function(x){ c2.appendChild(tarjetaFactura(x)); });
+        c2.appendChild(el("a",{href:"#",id:"ir-facturas",text:"Ver todas las facturas"}));
+        nodo.appendChild(c2);
+      }
     }
     return nodo;
   }
@@ -337,6 +376,26 @@
     return nodo;
   }
 
+  function tarjetaFactura(x){
+    var src = fotoDe(x);
+    var cuerpo = el("div",{"class":"fx"},[
+      el("div",{"class":"fx-top"},[
+        el("strong",{text:x.rubro||"Sin rubro"}),
+        el("strong",{"class":"num",text:$$(x.monto)})
+      ]),
+      el("div",{"class":"small muted",text:[x.concepto, x.proveedor].filter(Boolean).join(" · ")}),
+      el("div",{"class":"small muted",text:[x.tipo, x.numero].filter(Boolean).join(" · ")})
+    ]);
+    if (src){
+      var btn = el("button",{"class":"ver",type:"button",text:"VER FACTURA"});
+      btn.addEventListener("click", function(){ abrirFactura(x); });
+      cuerpo.appendChild(btn);
+    } else if (x.url && /^https?:\/\//i.test(x.url)){
+      cuerpo.appendChild(el("a",{href:x.url,target:"_blank",rel:"noopener noreferrer",text:"Ver factura"}));
+    }
+    return el("div",{"class":"card factura"},[miniatura(x), cuerpo]);
+  }
+
   function vistaFacturas(){
     var d = datos, ps = periodosConsorcio();
     if (!ps.length) return vacio("Todavía no hay facturas cargadas.");
@@ -344,21 +403,20 @@
     var lista = d.facturas.filter(function(x){return x.periodo===periodoFondo;});
     var nodo = el("div",{},[selectorPeriodo(ps, render)]);
     if (!lista.length){ nodo.appendChild(vacio("No hay facturas en este período.")); return nodo; }
-    var tbody = el("tbody");
-    lista.forEach(function(x){
-      tbody.appendChild(el("tr",{},[
-        el("td",{},[el("div",{text:x.rubro||"—"}),
-          el("div",{"class":"small muted",text:[x.concepto, x.proveedor].filter(Boolean).join(" · ")})]),
-        el("td",{},[el("div",{"class":"small",text:x.tipo||""}), el("div",{"class":"small muted",text:x.numero||""}),
-          (x.url && /^https?:\/\//i.test(x.url)) ? el("a",{href:x.url,target:"_blank",rel:"noopener noreferrer",text:"Ver factura"}) : null,
-          x.foto_ref ? (function(){ var b = el("button",{"class":"ver",type:"button",text:"VER FACTURA"}); b.addEventListener("click", function(){ verFactura(x, b); }); return b; })() : null]),
-        el("td",{"class":"num",text:$$(x.monto)})
-      ]));
+    var total = 0, porRubro = {};
+    lista.forEach(function(x){ var m = Number(x.monto)||0; total += m; var r = x.rubro||"Sin rubro"; porRubro[r] = (porRubro[r]||0)+m; });
+    var resumen = el("div",{"class":"card resumen"},[
+      el("div",{"class":"label muted small",text:"Gastos de "+mes(periodoFondo)}),
+      el("div",{"class":"amount",style:"font-size:1.8rem;font-weight:700",text:$$(total)}),
+      el("div",{"class":"small muted",text:lista.length+(lista.length===1?" factura":" facturas")})
+    ]);
+    var chips = el("div",{"class":"chips"});
+    Object.keys(porRubro).sort(function(a,b){return porRubro[b]-porRubro[a];}).forEach(function(r){
+      chips.appendChild(el("span",{"class":"chip",text:r+": "+$$(porRubro[r])}));
     });
-    nodo.appendChild(el("div",{"class":"card scroll"},[el("table",{},[
-      el("thead",{},[el("tr",{},[el("th",{text:"Rubro / detalle"}),el("th",{text:"Tipo / comprobante"}),el("th",{"class":"num",text:"Importe"})])]),
-      tbody
-    ])]));
+    resumen.appendChild(chips);
+    nodo.appendChild(resumen);
+    lista.forEach(function(x){ nodo.appendChild(tarjetaFactura(x)); });
     return nodo;
   }
 
@@ -368,6 +426,8 @@
     v.appendChild(VISTAS[tab]());
     var link = $("#ir-deudas");
     if (link) link.addEventListener("click", function(ev){ ev.preventDefault(); irTab("deudas"); });
+    var l2 = $("#ir-fondos"); if (l2) l2.addEventListener("click", function(ev){ ev.preventDefault(); irTab("fondos"); });
+    var l3 = $("#ir-facturas"); if (l3) l3.addEventListener("click", function(ev){ ev.preventDefault(); irTab("facturas"); });
   }
   function irTab(t){
     tab = t;
@@ -398,8 +458,7 @@
     err.textContent = ""; btn.disabled = true; btn.textContent = "Verificando…";
     return consultar(codigo).then(function(d){
       if (!d){ if(!silencioso) err.textContent = "Código incorrecto. Revisalo e intentá de nuevo."; return; }
-      codigoActual = codigo.trim().toUpperCase();
-      try { sessionStorage.setItem("codigo", codigoActual); } catch(e){}
+      try { sessionStorage.setItem("codigo", codigo.trim().toUpperCase()); } catch(e){}
       mostrar(d);
     }).catch(function(){
       if(!silencioso) err.textContent = "No pudimos conectarnos. Probá de nuevo en unos minutos.";
