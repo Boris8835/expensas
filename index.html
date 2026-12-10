@@ -457,7 +457,7 @@
     var btn = $("#entrar"), err = $("#err");
     err.textContent = ""; btn.disabled = true; btn.textContent = "Verificando…";
     return consultar(codigo).then(function(d){
-      if (!d){ if(!silencioso) err.textContent = "Código incorrecto. Revisalo e intentá de nuevo."; return; }
+      if (!d){ if(!silencioso) err.textContent = "Código incorrecto o vencido. Revisalo, o pedile uno nuevo a tu administrador."; return; }
       try { sessionStorage.setItem("codigo", codigo.trim().toUpperCase()); } catch(e){}
       mostrar(d);
     }).catch(function(){
