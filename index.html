@@ -343,34 +343,34 @@
     var egresos = d.facturas.filter(function(x){return x.periodo===periodoFondo;});
     var nodo = el("div",{},[selectorPeriodo(ps, render)]);
     var c = el("div",{"class":"card"},[el("strong",{text:"Entradas"})]);
-    var entradas = 0, reservaSalida = 0;
+    var entradas = 0, formatoViejo = false;
     if (f){
-      var apartada = f.reserva_apartada !== false;
+      // El fondo de reserva es un INGRESO: sale del total de expensas ordinarias cobradas.
+      // Publicaciones viejas guardaban el total completo y restaban la reserva como salida.
+      formatoViejo = f.reserva_apartada === true;
+      var reserva = +f.fondo_reserva||0;
+      var ordNetas = (+f.expensas_ordinarias||0) - (formatoViejo ? reserva : 0);
       c.appendChild(row("Saldo inicial", $$(f.saldo_inicial)));
-      c.appendChild(row("Expensas comunes cobradas", $$(f.expensas_ordinarias)));
+      c.appendChild(row(reserva>0 ? "Expensas ordinarias cobradas (sin fondo de reserva)" : "Expensas ordinarias cobradas", $$(ordNetas)));
+      if (reserva>0) c.appendChild(row("Fondo de reserva", $$(reserva)));
       c.appendChild(row("Deudas y convenios cobrados", $$(f.deudas_convenios)));
       if (Number(f.otros_ingresos)>0) c.appendChild(row("Otros ingresos", $$(f.otros_ingresos)));
-      entradas = (+f.saldo_inicial||0)+(+f.expensas_ordinarias||0)+(+f.deudas_convenios||0)+(+f.otros_ingresos||0);
-      if (Number(f.fondo_reserva)>0){
-        if (apartada) reservaSalida = +f.fondo_reserva;
-        else { c.appendChild(row("Fondo de reserva", $$(f.fondo_reserva))); entradas += +f.fondo_reserva; }
-      }
+      entradas = (+f.saldo_inicial||0)+ordNetas+reserva+(+f.deudas_convenios||0)+(+f.otros_ingresos||0);
     } else c.appendChild(vacio("Sin datos de entradas para este período."));
     nodo.appendChild(c);
 
     var g = el("div",{"class":"card"},[el("strong",{text:"Salidas"})]);
-    var totalEg = reservaSalida;
-    if (reservaSalida>0) g.appendChild(row("Fondo de reserva apartado", $$(reservaSalida)));
-    if (!egresos.length && !reservaSalida) g.appendChild(vacio("Sin egresos cargados."));
+    var totalEg = 0;
+    if (!egresos.length) g.appendChild(vacio("Sin egresos cargados."));
     egresos.forEach(function(x){
       totalEg += Number(x.monto)||0;
       g.appendChild(row((x.rubro||"Sin rubro") + (x.concepto ? " · "+x.concepto : ""), $$(x.monto)));
     });
-    if (egresos.length || reservaSalida) g.appendChild(row("Total salidas", $$(totalEg), "total"));
+    if (egresos.length) g.appendChild(row("Total salidas", $$(totalEg), "total"));
     nodo.appendChild(g);
 
     if (f){
-      var res = (f.resultado!==null && f.resultado!==undefined) ? Number(f.resultado) : entradas - totalEg;
+      var res = (!formatoViejo && f.resultado!==null && f.resultado!==undefined) ? Number(f.resultado) : entradas - totalEg;
       nodo.appendChild(el("div",{"class":"card"},[row("Resultado del período", $$(res), "total")]));
     }
     return nodo;
