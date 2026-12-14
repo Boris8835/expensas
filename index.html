@@ -74,6 +74,9 @@
   .chip{background:#ffffff26;border-radius:99px;padding:4px 10px;font-size:.78rem;font-weight:600}
   .stats{display:flex;gap:12px;margin:10px 0 8px}
   .stat{flex:1;background:var(--bg);border-radius:12px;padding:12px}
+  textarea{font:inherit;width:100%;min-height:120px;padding:13px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+  .campo{margin-bottom:14px}
+  .ok-msg{background:var(--ok-bg);color:var(--ok);border-radius:10px;padding:12px 14px;margin-bottom:14px;font-weight:600}
   .stat .v2{font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums}
 </style>
 </head>
@@ -112,6 +115,7 @@
       <button role="tab" aria-selected="false" data-t="deudas">Deuda y convenios</button>
       <button role="tab" aria-selected="false" data-t="fondos">Fondos del consorcio</button>
       <button role="tab" aria-selected="false" data-t="facturas">Facturas</button>
+      <button role="tab" aria-selected="false" data-t="reclamos">Reclamos</button>
     </nav>
 
     <div id="vista"></div>
@@ -420,10 +424,77 @@
     return nodo;
   }
 
-  var VISTAS = {actual:vistaActual, historial:vistaHistorial, deudas:vistaDeudas, fondos:vistaFondos, facturas:vistaFacturas};
+  // ---------- reclamos ----------
+  var codigoSesion = "", reclamoOk = false, misReclamos = null;
+  var TIPOS_RECLAMO = ["Ascensor","Limpieza","Pérdida de agua / humedad","Ruidos molestos","Seguridad / portería","Electricidad / luz","Áreas comunes","Expensas / administración","Otro"];
+
+  function llamar(fn, cuerpo){
+    return fetch(CFG.SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/rpc/"+fn, {
+      method:"POST", headers:cabeceras(), body:JSON.stringify(cuerpo)
+    }).then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.json(); });
+  }
+  function cargarMisReclamos(){
+    if (DEMO){ misReclamos = misReclamos || []; return Promise.resolve(); }
+    return llamar("mis_reclamos",{p_codigo:codigoSesion}).then(function(l){ misReclamos = l || []; }).catch(function(){ misReclamos = []; });
+  }
+  function campoForm(titulo, ctrl){
+    return el("div",{"class":"campo"},[el("label",{text:titulo}), ctrl]);
+  }
+  function vistaReclamos(){
+    var nodo = el("div");
+    if (reclamoOk){
+      nodo.appendChild(el("div",{"class":"ok-msg",role:"status",text:"¡Listo! Tu reclamo fue enviado a la administración. Lo va a ver en su aplicación."}));
+    }
+    var soy = el("select",{id:"r-soy"},[el("option",{value:"Propietario",text:"Propietario"}),el("option",{value:"Inquilino",text:"Inquilino"})]);
+    var nombre = el("input",{id:"r-nombre",maxlength:"120",autocomplete:"name",placeholder:"Tu nombre y apellido"});
+    var tel = el("input",{id:"r-tel",maxlength:"40",type:"tel",autocomplete:"tel",placeholder:"Para que te puedan llamar (opcional)"});
+    var tipo = el("select",{id:"r-tipo"}, TIPOS_RECLAMO.map(function(t){ return el("option",{value:t,text:t}); }));
+    var det = el("textarea",{id:"r-det",maxlength:"2000",placeholder:"Contá qué pasa, dónde y desde cuándo."});
+    var err = el("p",{"class":"err",id:"r-err",role:"alert"});
+    var btn = el("button",{type:"submit",id:"r-enviar",text:"Enviar reclamo",style:"width:100%"});
+    var f = el("form",{"class":"card"},[
+      el("strong",{text:"Hacer un reclamo al consorcio"}),
+      el("p",{"class":"muted small",text:"Lo recibe la administración en su aplicación. Si sos inquilino, usá el código que te dio el propietario."}),
+      campoForm("Soy", soy), campoForm("Nombre", nombre), campoForm("Teléfono", tel),
+      campoForm("Tema", tipo), campoForm("Detalle del reclamo", det), err, btn
+    ]);
+    f.addEventListener("submit", function(ev){
+      ev.preventDefault();
+      err.textContent = "";
+      if (nombre.value.trim().length < 2){ err.textContent = "Escribí tu nombre."; return; }
+      if (det.value.trim().length < 5){ err.textContent = "Contá brevemente qué pasa."; return; }
+      btn.disabled = true; btn.textContent = "Enviando…";
+      var cuerpo = {p_codigo:codigoSesion,p_soy:soy.value,p_nombre:nombre.value,p_telefono:tel.value,p_tipo:tipo.value,p_detalle:det.value};
+      var envio = DEMO ? Promise.resolve({ok:true}) : llamar("enviar_reclamo", cuerpo);
+      envio.then(function(r){
+        if (r && r.ok){
+          if (DEMO){ misReclamos = misReclamos || []; misReclamos.unshift({creado:new Date().toISOString(),soy:soy.value,nombre:nombre.value,tipo:tipo.value,detalle:det.value}); reclamoOk = true; render(); return; }
+          reclamoOk = true; return cargarMisReclamos().then(render);
+        }
+        var m = {codigo:"Tu código venció. Pedile uno nuevo a tu administrador.",limite:"Ya enviaste muchos reclamos hoy. Probá mañana o llamá a la administración.",datos:"Revisá el nombre y el detalle."};
+        err.textContent = m[r && r.error] || "No pudimos enviarlo. Probá de nuevo.";
+      }).catch(function(){ err.textContent = "No pudimos conectarnos. Probá de nuevo en unos minutos."; })
+        .then(function(){ btn.disabled = false; btn.textContent = "Enviar reclamo"; });
+    });
+    nodo.appendChild(f);
+    var hist = el("div",{"class":"card"},[el("strong",{text:"Reclamos que enviaste"})]);
+    if (misReclamos === null){ hist.appendChild(vacio("Cargando…")); cargarMisReclamos().then(function(){ if (tab==="reclamos") render(); }); }
+    else if (!misReclamos.length){ hist.appendChild(vacio("Todavía no enviaste reclamos desde esta unidad.")); }
+    else misReclamos.forEach(function(r){
+      hist.appendChild(el("div",{"class":"row",style:"display:block"},[
+        el("div",{"class":"small muted",text:new Date(r.creado).toLocaleDateString("es-AR")+" · "+(r.tipo||"")+" · "+r.soy+" "+r.nombre}),
+        el("div",{text:r.detalle})
+      ]));
+    });
+    nodo.appendChild(hist);
+    return nodo;
+  }
+
+  var VISTAS = {reclamos:vistaReclamos, actual:vistaActual, historial:vistaHistorial, deudas:vistaDeudas, fondos:vistaFondos, facturas:vistaFacturas};
   function render(){
     var v = $("#vista"); v.textContent = "";
     v.appendChild(VISTAS[tab]());
+    if (tab !== "reclamos") reclamoOk = false;
     var link = $("#ir-deudas");
     if (link) link.addEventListener("click", function(ev){ ev.preventDefault(); irTab("deudas"); });
     var l2 = $("#ir-fondos"); if (l2) l2.addEventListener("click", function(ev){ ev.preventDefault(); irTab("fondos"); });
@@ -459,7 +530,9 @@
     return consultar(codigo).then(function(d){
       if (!d){ if(!silencioso) err.textContent = "Código incorrecto o vencido. Revisalo, o pedile uno nuevo a tu administrador."; return; }
       try { sessionStorage.setItem("codigo", codigo.trim().toUpperCase()); } catch(e){}
+      codigoSesion = codigo.trim().toUpperCase(); misReclamos = null;
       mostrar(d);
+      if (irAReclamos){ irTab("reclamos"); }
     }).catch(function(){
       if(!silencioso) err.textContent = "No pudimos conectarnos. Probá de nuevo en unos minutos.";
     }).then(function(){ btn.disabled = false; btn.textContent = "Ver mis expensas"; });
@@ -472,6 +545,7 @@
   });
 
   // Permite entrar con un link del tipo https://.../index.html#codigo=ABCD1234
+  var irAReclamos = /reclamos/.test(location.hash || "");
   var m = /codigo=([A-Za-z0-9]+)/.exec(location.hash || "");
   var guardado = null; try { guardado = sessionStorage.getItem("codigo"); } catch(e){}
   if (m){ history.replaceState(null,"",location.pathname); entrar(m[1], true); }
