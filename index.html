@@ -440,6 +440,46 @@
   function campoForm(titulo, ctrl){
     return el("div",{"class":"campo"},[el("label",{text:titulo}), ctrl]);
   }
+  function tarjetaReclamo(r){
+    var est = r.estado || "Abierto";
+    var cls = est==="Resuelto" ? "ok" : (est==="En gestión" ? "warn" : "bad");
+    var cuando = function(x){ return new Date(x).toLocaleString("es-AR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); };
+    var caja = el("div",{"class":"card",style:"margin:12px 0 0;background:var(--bg)"},[
+      el("div",{style:"display:flex;justify-content:space-between;gap:8px;align-items:center"},[
+        el("span",{"class":"small muted",text:new Date(r.creado).toLocaleDateString("es-AR")+" · "+(r.tipo||"")}),
+        el("span",{"class":"pill "+cls,text:est})
+      ]),
+      el("div",{style:"margin:6px 0",text:r.detalle}),
+      el("div",{"class":"small muted",text:"Enviado por "+r.soy+" "+r.nombre})
+    ]);
+    (r.mensajes||[]).forEach(function(m){
+      var admin = m.autor==="Administración";
+      caja.appendChild(el("div",{style:"margin-top:10px;padding:10px 12px;border-radius:10px;background:"+(admin?"var(--ok-bg)":"var(--card)")+";border:1px solid var(--line)"},[
+        el("div",{"class":"small",style:"font-weight:700",text:(admin?"Administración":"Vos")+" · "+cuando(m.creado)}),
+        el("div",{text:m.texto})
+      ]));
+    });
+    var caja2 = el("textarea",{maxlength:"2000",style:"min-height:70px;margin-top:12px",placeholder:"Escribí tu respuesta a la administración"});
+    var e2 = el("p",{"class":"err",role:"alert"});
+    var b2 = el("button",{type:"button",text:"Enviar respuesta",style:"width:100%"});
+    b2.addEventListener("click", function(){
+      e2.textContent = "";
+      if (caja2.value.trim().length < 2){ e2.textContent = "Escribí tu respuesta."; return; }
+      b2.disabled = true; b2.textContent = "Enviando…";
+      var ya = DEMO ? Promise.resolve({ok:true}) : llamar("responder_reclamo",{p_codigo:codigoSesion,p_id:r.id,p_texto:caja2.value});
+      ya.then(function(x){
+        if (x && x.ok){
+          if (DEMO){ r.mensajes = (r.mensajes||[]).concat([{autor:"Vecino",texto:caja2.value,creado:new Date().toISOString()}]); render(); return; }
+          return cargarMisReclamos().then(render);
+        }
+        var m = {codigo:"Tu código venció. Pedile uno nuevo a tu administrador.",limite:"Enviaste muchos mensajes hoy. Probá mañana."};
+        e2.textContent = m[x && x.error] || "No pudimos enviarlo. Probá de nuevo.";
+      }).catch(function(){ e2.textContent = "No pudimos conectarnos. Probá de nuevo en unos minutos."; })
+        .then(function(){ b2.disabled = false; b2.textContent = "Enviar respuesta"; });
+    });
+    caja.appendChild(caja2); caja.appendChild(e2); caja.appendChild(b2);
+    return caja;
+  }
   function vistaReclamos(){
     var nodo = el("div");
     if (reclamoOk){
@@ -480,12 +520,7 @@
     var hist = el("div",{"class":"card"},[el("strong",{text:"Reclamos que enviaste"})]);
     if (misReclamos === null){ hist.appendChild(vacio("Cargando…")); cargarMisReclamos().then(function(){ if (tab==="reclamos") render(); }); }
     else if (!misReclamos.length){ hist.appendChild(vacio("Todavía no enviaste reclamos desde esta unidad.")); }
-    else misReclamos.forEach(function(r){
-      hist.appendChild(el("div",{"class":"row",style:"display:block"},[
-        el("div",{"class":"small muted",text:new Date(r.creado).toLocaleDateString("es-AR")+" · "+(r.tipo||"")+" · "+r.soy+" "+r.nombre}),
-        el("div",{text:r.detalle})
-      ]));
-    });
+    else misReclamos.forEach(function(r){ hist.appendChild(tarjetaReclamo(r)); });
     nodo.appendChild(hist);
     return nodo;
   }
