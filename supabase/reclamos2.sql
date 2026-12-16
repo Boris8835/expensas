@@ -153,3 +153,22 @@ end;
 $$;
 revoke all on function reclamos_sync(text, jsonb) from public;
 grant execute on function reclamos_sync(text, jsonb) to anon;
+
+-- Borrar reclamos (solo con la clave de administrador)
+create or replace function reclamos_borrar(p_clave text, p_ids bigint[])
+returns void
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+begin
+  if not exists (select 1 from admin_claves
+                  where hash = encode(digest(trim(coalesce(p_clave, '')), 'sha256'), 'hex')) then
+    perform pg_sleep(2);
+    raise exception 'Clave de administrador incorrecta' using errcode = '28000';
+  end if;
+  delete from reclamos_web where id = any(p_ids);
+end;
+$$;
+revoke all on function reclamos_borrar(text, bigint[]) from public;
+grant execute on function reclamos_borrar(text, bigint[]) to anon;
